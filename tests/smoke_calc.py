@@ -28,10 +28,12 @@ import zipfile
 with tempfile.TemporaryDirectory() as root:
     profile = "-env:UserInstallation=" + Path(root).as_uri()
     subprocess.run(["unopkg", profile, "add", "--force", str(Path("dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
-    if "--enable-alias" in sys.argv:
+    if "--enable-alias" in sys.argv or "--remove-alias" in sys.argv:
         with zipfile.ZipFile("dist/LibreOffice-LibreTranslate.oxt") as archive:
             alias = archive.extract("google-alias.oxt", root)
         subprocess.run(["unopkg", profile, "add", "--force", alias], check=True, timeout=60)
+    if "--remove-alias" in sys.argv:
+        subprocess.run(["unopkg", profile, "remove", "org.libretranslate.googlealias"], check=True, timeout=60)
     pipe = "libretranslate_smoke_" + str(os.getpid())
     process = subprocess.Popen(["soffice", profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
     try:
