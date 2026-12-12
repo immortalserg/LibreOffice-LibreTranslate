@@ -15,6 +15,8 @@ class Handler(BaseHTTPRequestHandler):
         assert self.path == "/translate"
         assert data["q"] == "hello"
         assert data["target"] == "fr"
+        if "--upgrade" in sys.argv:
+            assert data.get("api_key") == "upgrade-test-key"
         body = b'{"translatedText":"bonjour"}'
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -23,11 +25,24 @@ class Handler(BaseHTTPRequestHandler):
 
 server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
-os.environ["LIBRETRANSLATE_URL"] = "http://127.0.0.1:" + str(server.server_port)
+server_url = "http://127.0.0.1:" + str(server.server_port)
+os.environ["LIBRETRANSLATE_URL"] = server_url
 import zipfile
 with tempfile.TemporaryDirectory() as root:
     profile = "-env:UserInstallation=" + Path(root).resolve().as_uri()
+    if "--upgrade" in sys.argv:
+        os.environ.pop("LIBRETRANSLATE_URL", None)
+        os.environ.pop("LIBRETRANSLATE_API_KEY", None)
+        os.environ["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"] = str(Path(root) / "config")
+        settings = Path(root) / "config" / "libreoffice-libretranslate" / "settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text(json.dumps({"url": server_url, "api_key": "upgrade-test-key"}), encoding="utf-8")
+        original_settings = settings.read_bytes()
+        subprocess.run([os.environ.get("LO_UNOPKG", "unopkg"), profile, "add", "--force", str(Path(sys.argv[sys.argv.index("--upgrade")+1]).resolve())], check=True, timeout=60)
     subprocess.run([os.environ.get("LO_UNOPKG", "unopkg"), profile, "add", "--force", str(Path("dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
+    if "--upgrade" in sys.argv:
+        assert settings.read_bytes() == original_settings
+        print("Upgrade preserved settings")
     if "--enable-alias" in sys.argv or "--remove-alias" in sys.argv:
         with zipfile.ZipFile("dist/LibreOffice-LibreTranslate.oxt") as archive:
             alias = archive.extract("google-alias.oxt", root)
