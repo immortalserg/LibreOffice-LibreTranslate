@@ -43,6 +43,12 @@ class Options(unohelper.Base, XJobExecutor):
     def __init__(self, context):
         self.context = context
     def trigger(self, args):
+        if args == "alias-enable":
+            set_alias(self.context, True)
+            return
+        if args == "alias-disable":
+            set_alias(self.context, False)
+            return
         sm = self.context.ServiceManager
         model = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", self.context)
         model.Width = 260
