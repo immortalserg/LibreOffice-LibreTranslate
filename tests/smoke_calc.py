@@ -34,58 +34,64 @@ with tempfile.TemporaryDirectory() as root:
         subprocess.run(["unopkg", profile, "add", "--force", alias], check=True, timeout=60)
     if "--remove-alias" in sys.argv:
         subprocess.run(["unopkg", profile, "remove", "org.libretranslate.googlealias"], check=True, timeout=60)
-    pipe = "libretranslate_smoke_" + str(os.getpid())
-    process = subprocess.Popen(["soffice", profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
-    try:
-        local = uno.getComponentContext()
-        resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
-        for _ in range(60):
-            try:
-                ctx = resolver.resolve("uno:pipe,name=" + pipe + ";urp;StarOffice.ComponentContext")
-                break
-            except Exception:
-                time.sleep(0.5)
-        else:
-            raise RuntimeError("LibreOffice did not start")
-        sm = ctx.ServiceManager
-        desktop = sm.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
-        doc = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
-        sheet = doc.Sheets.getByIndex(0)
-        sheet.getCellRangeByName("A1").String = "hello"
-        compat = "--enable-alias" in sys.argv
-        for name in (("LIBRETRANSLATE", "LT", "GOOGLETRANSLATE") if compat else ("LIBRETRANSLATE", "LT")):
-            cell = sheet.getCellRangeByName("B1")
-            cell.Formula = '='+name+'(A1;"en";"fr")'
-            doc.calculateAll()
-            assert cell.String == "bonjour", (name, cell.Formula, cell.String, cell.Error)
-            print(name, "OK")
-        if not compat:
-            cell.Formula = '=GOOGLETRANSLATE(A1;"en";"fr")'
-            doc.calculateAll()
-            assert cell.Error != 0, "Google alias must not be registered"
-        options = sm.createInstanceWithContext("org.libretranslate.Options", ctx)
-        assert options is not None
+    def session(compat, action=None):
+        pipe = "libretranslate_smoke_" + str(os.getpid()) + "_" + str(time.monotonic_ns())
+        process = subprocess.Popen(["soffice", profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
+        try:
+            local = uno.getComponentContext()
+            resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+            for _ in range(60):
+                try:
+                    ctx = resolver.resolve("uno:pipe,name=" + pipe + ";urp;StarOffice.ComponentContext")
+                    break
+                except Exception:
+                    time.sleep(0.5)
+            else:
+                raise RuntimeError("LibreOffice did not start")
+            sm = ctx.ServiceManager
+            desktop = sm.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+            doc = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
+            sheet = doc.Sheets.getByIndex(0)
+            sheet.getCellRangeByName("A1").String = "hello"
+            for name in (("LIBRETRANSLATE", "LT", "GOOGLETRANSLATE") if compat else ("LIBRETRANSLATE", "LT")):
+                cell = sheet.getCellRangeByName("B1")
+                cell.Formula = '='+name+'(A1;"en";"fr")'
+                doc.calculateAll()
+                assert cell.String == "bonjour", (name, cell.Formula, cell.String, cell.Error)
+                print(name, "OK")
+            if not compat:
+                cell.Formula = '=GOOGLETRANSLATE(A1;"en";"fr")'
+                doc.calculateAll()
+                assert cell.Error != 0, "Google alias must not be registered"
+            options = sm.createInstanceWithContext("org.libretranslate.Options", ctx)
+            assert options is not None
+            if action:
+                manager = ctx.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
+                def installed():
+                    return any(p.getIdentifier().IsPresent and p.getIdentifier().Value == "org.libretranslate.googlealias"
+                               for p in manager.getDeployedExtensions("user", None, None))
+                assert installed() == compat
+                options.trigger(action)
+                assert installed() == compat, "Deployment must wait until office exits"
+                print("Deferred alias deployment scheduled")
+            doc.close(True)
+            desktop.terminate()
+        finally:
+            process.terminate()
+            process.wait(timeout=15)
         if "--uno-alias" in sys.argv:
-            manager = ctx.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
-            def installed():
-                return any(p.getIdentifier().IsPresent and p.getIdentifier().Value == "org.libretranslate.googlealias"
-                           for p in manager.getDeployedExtensions("user", None, None))
-            assert not installed()
-            options.trigger("alias-enable")
-            assert not installed(), "Deployment must wait until office exits"
-            print("Deferred alias deployment scheduled")
-        doc.close(True)
-        desktop.terminate()
-    finally:
-        process.terminate()
-        process.wait(timeout=15)
+            for _ in range(60):
+                result = subprocess.run(["unopkg", profile, "list"], capture_output=True, text=True, timeout=30)
+                if result.returncode == 0 and ("org.libretranslate.googlealias" in result.stdout) == (action == "alias-enable"):
+                    break
+                time.sleep(1)
+            else:
+                raise AssertionError("Deferred alias operation did not complete")
+            print("Deferred alias operation OK:", action)
     if "--uno-alias" in sys.argv:
-        for _ in range(60):
-            result = subprocess.run(["unopkg", profile, "list"], capture_output=True, text=True, timeout=30)
-            if result.returncode == 0 and "org.libretranslate.googlealias" in result.stdout:
-                break
-            time.sleep(1)
-        else:
-            raise AssertionError("Deferred alias installation did not complete")
-        print("Deferred alias installation OK")
+        session(False, "alias-enable")
+        session(True, "alias-disable")
+        session(False)
+    else:
+        session("--enable-alias" in sys.argv)
 server.shutdown()
