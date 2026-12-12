@@ -1,4 +1,8 @@
 import json
+import sys
+
+def trace(message):
+    print('LibreTranslate deployment: ' + message, file=sys.stderr, flush=True)
 import uno
 from pathlib import Path
 from urllib.request import urlopen
@@ -54,13 +58,20 @@ def alias_packages(context):
                      if p.getIdentifier().IsPresent and p.getIdentifier().Value == "org.libretranslate.googlealias"]
 
 def set_alias(context, wanted):
+    trace('enumerating packages')
     manager, packages = alias_packages(context)
+    trace('packages enumerated')
     environment = CommandEnvironment()
+    trace('creating abort channel')
     abort = manager.createAbortChannel()
+    trace('abort channel created')
     if wanted and not packages:
+        trace('getting package provider')
         provider = context.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
         location = provider.getPackageLocation("org.libretranslate.calc")
+        trace("adding package: " + location)
         manager.addExtension(location + "/google-alias.oxt", (), "user", abort, environment)
+        trace("package added")
     elif not wanted:
         for package in packages:
             manager.removeExtension(package.getIdentifier().Value, package.getName(), "user", abort, environment)
