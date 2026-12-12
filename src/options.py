@@ -16,9 +16,9 @@ class Listener(unohelper.Base, XActionListener):
                 raise ValueError("Invalid URL")
             with urlopen(url + "/languages", timeout=10) as response:
                 languages = json.load(response)
-            d.getControl("status").setText("OK: " + ", ".join(x["code"] for x in languages))
+            d.getControl("status").getModel().Label = "OK: " + ", ".join(x["code"] for x in languages)
         except Exception as exc:
-            d.getControl("status").setText(str(exc)[:100])
+            d.getControl("status").getModel().Label = str(exc)[:100]
     def disposing(self, event):
         pass
 
@@ -59,7 +59,7 @@ class Options(unohelper.Base, XJobExecutor):
                     save_settings(dialog.getControl("url").getText(), dialog.getControl("key").getText())
                     break
                 except ValueError as exc:
-                    dialog.getControl("status").setText(str(exc))
+                    dialog.getControl("status").getModel().Label = str(exc)
         finally:
             dialog.dispose()
 
