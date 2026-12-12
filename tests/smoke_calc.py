@@ -26,17 +26,17 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 os.environ["LIBRETRANSLATE_URL"] = "http://127.0.0.1:" + str(server.server_port)
 import zipfile
 with tempfile.TemporaryDirectory() as root:
-    profile = "-env:UserInstallation=" + Path(root).as_uri()
-    subprocess.run(["unopkg", profile, "add", "--force", str(Path("dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
+    profile = "-env:UserInstallation=" + Path(root).resolve().as_uri()
+    subprocess.run([os.environ.get("LO_UNOPKG", "unopkg"), profile, "add", "--force", str(Path("dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
     if "--enable-alias" in sys.argv or "--remove-alias" in sys.argv:
         with zipfile.ZipFile("dist/LibreOffice-LibreTranslate.oxt") as archive:
             alias = archive.extract("google-alias.oxt", root)
-        subprocess.run(["unopkg", profile, "add", "--force", alias], check=True, timeout=60)
+        subprocess.run([os.environ.get("LO_UNOPKG", "unopkg"), profile, "add", "--force", alias], check=True, timeout=60)
     if "--remove-alias" in sys.argv:
-        subprocess.run(["unopkg", profile, "remove", "org.libretranslate.googlealias"], check=True, timeout=60)
+        subprocess.run([os.environ.get("LO_UNOPKG", "unopkg"), profile, "remove", "org.libretranslate.googlealias"], check=True, timeout=60)
     def session(compat, action=None):
         pipe = "libretranslate_smoke_" + str(os.getpid()) + "_" + str(time.monotonic_ns())
-        process = subprocess.Popen(["soffice", profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
+        process = subprocess.Popen([os.environ.get("LO_SOFFICE", "soffice"), profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
         try:
             local = uno.getComponentContext()
             resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
@@ -77,11 +77,14 @@ with tempfile.TemporaryDirectory() as root:
             doc.close(True)
             desktop.terminate()
         finally:
-            process.terminate()
-            process.wait(timeout=15)
-        if "--uno-alias" in sys.argv:
+            try:
+                process.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                process.terminate()
+                process.wait(timeout=15)
+        if action:
             for _ in range(60):
-                result = subprocess.run(["unopkg", profile, "list"], capture_output=True, text=True, timeout=30)
+                result = subprocess.run([os.environ.get("LO_UNOPKG", "unopkg"), profile, "list"], capture_output=True, text=True, timeout=30)
                 if result.returncode == 0 and ("org.libretranslate.googlealias" in result.stdout) == (action == "alias-enable"):
                     break
                 time.sleep(1)
