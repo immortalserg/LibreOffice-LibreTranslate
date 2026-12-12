@@ -91,8 +91,8 @@ with tempfile.TemporaryDirectory() as root:
                 sheet.getCellRangeByName("D3").String = "occupied"
                 try:
                     options.trigger("range-test:right")
-                except Exception:
-                    pass
+                except Exception as exc:
+                    assert "Destination contains data" in str(exc), str(exc)
                 else:
                     raise AssertionError("Occupied destination was accepted")
                 assert sheet.getCellRangeByName("D3").String == "occupied"
