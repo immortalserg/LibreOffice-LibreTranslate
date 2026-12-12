@@ -89,20 +89,22 @@ def set_alias(context, wanted):
     args = [executable, "-env:UserInstallation=" + profile]
     args += ["add", "--force", str(target)] if wanted else ["remove", "org.libretranslate.googlealias"]
     log = directory / "deployment.log"
+    done = directory / "deployment.done"
+    lock = Path(uno.fileUrlToSystemPath(profile)) / ".lock"
     # Wait for the current office process to exit before modifying its profile.
-    script = 'pid="$1"; shift; while kill -0 "$pid" 2>/dev/null; do sleep 1; done; exec "$@"'
+    script = 'pid="$1"; lock="$2"; done="$3"; shift 3; while kill -0 "$pid" 2>/dev/null; do sleep 1; done; i=0; while [ -e "$lock" ] && [ "$i" -lt 60 ]; do sleep 1; i=$((i+1)); done; "$@"; rc=$?; printf "%s" "$rc" > "$done"; exit "$rc"'
     with log.open("w") as output:
         if sys.platform == "win32":
             def quote(value):
                 return "'" + str(value).replace("'", "''") + "'"
-            command = "Wait-Process -Id " + str(os.getpid()) + " -ErrorAction SilentlyContinue; & " + " ".join(quote(a) for a in args) + "; exit $LASTEXITCODE"
+            command = "Wait-Process -Id " + str(os.getpid()) + " -ErrorAction SilentlyContinue; $lock = " + quote(lock) + "; for ($i=0; (Test-Path -LiteralPath $lock) -and $i -lt 60; $i++) { Start-Sleep -Seconds 1 }; & " + " ".join(quote(a) for a in args) + "; $rc=$LASTEXITCODE; Set-Content -LiteralPath " + quote(done) + " -Value $rc; exit $rc"
             import base64
             encoded = base64.b64encode(command.encode("utf-16-le")).decode("ascii")
             subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
                              stdin=subprocess.DEVNULL, stdout=output, stderr=output,
                              creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
         else:
-            subprocess.Popen(["/bin/sh", "-c", script, "alias-worker", str(os.getpid()), *args],
+            subprocess.Popen(["/bin/sh", "-c", script, "alias-worker", str(os.getpid()), str(lock), str(done), *args],
                              stdin=subprocess.DEVNULL, stdout=output, stderr=output, start_new_session=True)
     print("LibreTranslate deployment log: " + str(log), file=sys.stderr, flush=True)
     return str(log)
