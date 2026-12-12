@@ -89,6 +89,13 @@ with tempfile.TemporaryDirectory() as root:
                     break
                 time.sleep(1)
             else:
+                print("Last unopkg list:", result.returncode, result.stdout, result.stderr, flush=True)
+                for log in Path(tempfile.gettempdir()).glob("libretranslate-*/deployment.log"):
+                    print("Deployment log:", log, flush=True)
+                    try:
+                        print(log.read_bytes().decode("utf-8", errors="replace"), flush=True)
+                    except OSError as exc:
+                        print(exc, flush=True)
                 raise AssertionError("Deferred alias operation did not complete")
             print("Deferred alias operation OK:", action)
     if "--uno-alias" in sys.argv:
