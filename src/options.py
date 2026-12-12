@@ -5,6 +5,8 @@ from urllib.request import urlopen
 import unohelper
 from com.sun.star.task import XJobExecutor
 from com.sun.star.awt import XActionListener
+from com.sun.star.ucb import XCommandEnvironment, XProgressHandler
+from com.sun.star.task import XInteractionHandler, XInteractionApprove, XInteractionAbort
 from settings import load_settings, save_settings
 
 class Listener(unohelper.Base, XActionListener):
@@ -24,20 +26,44 @@ class Listener(unohelper.Base, XActionListener):
     def disposing(self, event):
         pass
 
+class CommandEnvironment(unohelper.Base, XCommandEnvironment, XProgressHandler, XInteractionHandler):
+    def getInteractionHandler(self):
+        return self
+    def getProgressHandler(self):
+        return self
+    def push(self, status):
+        pass
+    def update(self, status):
+        pass
+    def pop(self):
+        pass
+    def handle(self, request):
+        continuations = request.getContinuations()
+        for continuation in continuations:
+            if isinstance(continuation, XInteractionApprove):
+                continuation.select()
+                return
+        for continuation in continuations:
+            if isinstance(continuation, XInteractionAbort):
+                continuation.select()
+                return
+
 def alias_packages(context):
     manager = context.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
-    return manager, [p for p in manager.getDeployedExtensions("user", None, None)
+    return manager, [p for p in manager.getDeployedExtensions("user", None, CommandEnvironment())
                      if p.getIdentifier().IsPresent and p.getIdentifier().Value == "org.libretranslate.googlealias"]
 
 def set_alias(context, wanted):
     manager, packages = alias_packages(context)
+    environment = CommandEnvironment()
+    abort = manager.createAbortChannel()
     if wanted and not packages:
         provider = context.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
         location = provider.getPackageLocation("org.libretranslate.calc")
-        manager.addExtension(location + "/google-alias.oxt", (), "user", None, None)
+        manager.addExtension(location + "/google-alias.oxt", (), "user", abort, environment)
     elif not wanted:
         for package in packages:
-            manager.removeExtension(package.getIdentifier().Value, package.getName(), "user", None, None)
+            manager.removeExtension(package.getIdentifier().Value, package.getName(), "user", abort, environment)
 
 class Options(unohelper.Base, XJobExecutor):
     def __init__(self, context):
