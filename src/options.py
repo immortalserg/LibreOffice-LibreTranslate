@@ -1,5 +1,7 @@
 import json
 import sys
+import os
+import subprocess
 import tempfile
 import shutil
 
@@ -60,28 +62,33 @@ def alias_packages(context):
                      if p.getIdentifier().IsPresent and p.getIdentifier().Value == "org.libretranslate.googlealias"]
 
 def set_alias(context, wanted):
-    trace('enumerating packages')
     manager, packages = alias_packages(context)
-    trace('packages enumerated')
-    environment = CommandEnvironment()
-    trace('creating abort channel')
-    abort = manager.createAbortChannel()
-    trace('abort channel created')
-    if wanted and not packages:
-        trace('getting package provider')
-        provider = context.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
-        location = provider.getPackageLocation("org.libretranslate.calc")
-        trace("adding package: " + location)
-        with tempfile.TemporaryDirectory(prefix="libretranslate-") as directory:
-            source = Path(uno.fileUrlToSystemPath(location)) / "google-alias.oxt"
-            target = Path(directory) / "google-alias.oxt"
-            shutil.copyfile(source, target)
-            properties = uno.Any("[]com.sun.star.beans.NamedValue", ())
-            uno.invoke(manager, "addExtension", (target.as_uri(), properties, "user", abort, environment))
-        trace("package added")
-    elif not wanted:
-        for package in packages:
-            manager.removeExtension(package.getIdentifier().Value, package.getName(), "user", abort, environment)
+    if bool(packages) == wanted:
+        return None
+    if sys.platform != "linux":
+        raise ValueError("Automatic alias switching currently requires Linux.")
+    provider = context.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
+    location = provider.getPackageLocation("org.libretranslate.calc")
+    expander = context.getValueByName("/singletons/com.sun.star.util.theMacroExpander")
+    profile = expander.expandMacros("$UserInstallation")
+    if not profile.startswith("file:"):
+        raise ValueError("Cannot determine LibreOffice profile")
+    executable = shutil.which("unopkg")
+    if not executable:
+        raise ValueError("unopkg not found")
+    directory = Path(tempfile.mkdtemp(prefix="libretranslate-"))
+    target = directory / "google-alias.oxt"
+    if wanted:
+        shutil.copyfile(Path(uno.fileUrlToSystemPath(location)) / target.name, target)
+    args = [executable, "-env:UserInstallation=" + profile]
+    args += ["add", "--force", str(target)] if wanted else ["remove", "org.libretranslate.googlealias"]
+    log = directory / "deployment.log"
+    # Wait for the current office process to exit before modifying its profile.
+    script = 'pid="$1"; shift; while kill -0 "$pid" 2>/dev/null; do sleep 1; done; exec "$@"'
+    with log.open("w") as output:
+        subprocess.Popen(["/bin/sh", "-c", script, "alias-worker", str(os.getpid()), *args],
+                         stdin=subprocess.DEVNULL, stdout=output, stderr=output, start_new_session=True)
+    return str(log)
 
 class Options(unohelper.Base, XJobExecutor):
     def __init__(self, context):
@@ -127,7 +134,11 @@ class Options(unohelper.Base, XJobExecutor):
                 try:
                     save_settings(dialog.getControl("url").getText(), dialog.getControl("key").getText())
                     wanted = bool(dialog.getControl("google").getState())
-                    set_alias(self.context, wanted)
+                    log = set_alias(self.context, wanted)
+                    if log:
+                        dialog.getControl("status").getModel().Label = "Close LibreOffice fully; wait a few seconds before reopening."
+                        dialog.getControl("ok").getModel().Label = "Close"
+                        dialog.execute()
                     break
                 except Exception as exc:
                     dialog.getControl("status").getModel().Label = str(exc)
