@@ -8,9 +8,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R extension/. "$work/"
 cp src/*.py "$work/"
-"$SDK/bin/idlc" -I"$SDK/idl" -O"$work" idl/XLibreTranslate.idl
-"$OFFICE/program/regmerge" "$work/types.rdb" /UCR "$work/XLibreTranslate.urd"
-rm "$work/XLibreTranslate.urd"
+if [[ -x "$SDK/bin/unoidl-write" ]]; then
+    "$SDK/bin/unoidl-write" "$OFFICE/program/types.rdb" idl/XLibreTranslate.idl "$work/types.rdb"
+else
+    "$SDK/bin/idlc" -I"$SDK/idl" -O"$work" idl/XLibreTranslate.idl
+    "$OFFICE/program/regmerge" "$work/types.rdb" /UCR "$work/XLibreTranslate.urd"
+    rm "$work/XLibreTranslate.urd"
+fi
 python3 - "$work" <<'PY'
 import pathlib, sys, zipfile
 root = pathlib.Path(sys.argv[1])
