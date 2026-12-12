@@ -72,15 +72,20 @@ with tempfile.TemporaryDirectory() as root:
                            for p in manager.getDeployedExtensions("user", None, None))
             assert not installed()
             options.trigger("alias-enable")
-            assert installed()
-            options.trigger("alias-enable")
-            assert installed()
-            options.trigger("alias-disable")
-            assert not installed()
-            print("UNO alias enable, repeat and disable OK")
+            assert not installed(), "Deployment must wait until office exits"
+            print("Deferred alias deployment scheduled")
         doc.close(True)
         desktop.terminate()
     finally:
         process.terminate()
         process.wait(timeout=15)
+    if "--uno-alias" in sys.argv:
+        for _ in range(60):
+            result = subprocess.run(["unopkg", profile, "list"], capture_output=True, text=True, timeout=30)
+            if result.returncode == 0 and "org.libretranslate.googlealias" in result.stdout:
+                break
+            time.sleep(1)
+        else:
+            raise AssertionError("Deferred alias installation did not complete")
+        print("Deferred alias installation OK")
 server.shutdown()
