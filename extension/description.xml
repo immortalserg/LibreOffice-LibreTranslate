@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <description xmlns="http://openoffice.org/extensions/description/2006">
  <identifier value="org.libretranslate.calc"/>
- <version value="0.1.0"/>
+ <version value="0.1.1"/>
  <display-name><name lang="en">LibreTranslate for Calc</name></display-name>
 </description>
