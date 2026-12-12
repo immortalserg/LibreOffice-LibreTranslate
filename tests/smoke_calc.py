@@ -1,3 +1,4 @@
+import sys
 import json
 import os
 import subprocess
@@ -25,7 +26,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 os.environ["LIBRETRANSLATE_URL"] = "http://127.0.0.1:" + str(server.server_port)
 with tempfile.TemporaryDirectory() as root:
     profile = "-env:UserInstallation=" + Path(root).as_uri()
-    subprocess.run(["unopkg", profile, "add", "--force", str(Path("dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
+    subprocess.run(["unopkg", profile, "add", "--force", str(Path(sys.argv[1] if len(sys.argv)>1 else "dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
     pipe = "libretranslate_smoke_" + str(os.getpid())
     process = subprocess.Popen(["soffice", profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
     try:
@@ -44,12 +45,17 @@ with tempfile.TemporaryDirectory() as root:
         doc = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
         sheet = doc.Sheets.getByIndex(0)
         sheet.getCellRangeByName("A1").String = "hello"
-        for name in ("LIBRETRANSLATE", "GOOGLETRANSLATE"):
+        compat = len(sys.argv)>1 and "GoogleCompat" in sys.argv[1]
+        for name in (("LIBRETRANSLATE", "LT", "GOOGLETRANSLATE") if compat else ("LIBRETRANSLATE", "LT")):
             cell = sheet.getCellRangeByName("B1")
             cell.Formula = '='+name+'(A1;"en";"fr")'
             doc.calculateAll()
             assert cell.String == "bonjour", (name, cell.Formula, cell.String, cell.Error)
             print(name, "OK")
+        if not compat:
+            cell.Formula = '=GOOGLETRANSLATE(A1;"en";"fr")'
+            doc.calculateAll()
+            assert cell.Error != 0, "Google alias must not be registered"
         assert sm.createInstanceWithContext("org.libretranslate.Options", ctx) is not None
         doc.close(True)
         desktop.terminate()
