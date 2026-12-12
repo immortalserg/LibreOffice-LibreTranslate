@@ -65,15 +65,21 @@ def set_alias(context, wanted):
     manager, packages = alias_packages(context)
     if bool(packages) == wanted:
         return None
-    if sys.platform != "linux":
-        raise ValueError("Automatic alias switching currently requires Linux.")
+    if sys.platform not in ("linux", "win32"):
+        raise ValueError("Automatic alias switching requires Linux or Windows.")
     provider = context.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
     location = provider.getPackageLocation("org.libretranslate.calc")
     expander = context.getValueByName("/singletons/com.sun.star.util.theMacroExpander")
     profile = expander.expandMacros("$UserInstallation")
     if not profile.startswith("file:"):
         raise ValueError("Cannot determine LibreOffice profile")
-    executable = shutil.which("unopkg")
+    executable = shutil.which("unopkg.exe" if sys.platform == "win32" else "unopkg")
+    if not executable and sys.platform == "win32":
+        program = expander.expandMacros("$BRAND_BASE_DIR")
+        if program.startswith("file:"):
+            candidate = Path(uno.fileUrlToSystemPath(program)) / "program" / "unopkg.exe"
+            if candidate.is_file():
+                executable = str(candidate)
     if not executable:
         raise ValueError("unopkg not found")
     directory = Path(tempfile.mkdtemp(prefix="libretranslate-"))
@@ -86,8 +92,18 @@ def set_alias(context, wanted):
     # Wait for the current office process to exit before modifying its profile.
     script = 'pid="$1"; shift; while kill -0 "$pid" 2>/dev/null; do sleep 1; done; exec "$@"'
     with log.open("w") as output:
-        subprocess.Popen(["/bin/sh", "-c", script, "alias-worker", str(os.getpid()), *args],
-                         stdin=subprocess.DEVNULL, stdout=output, stderr=output, start_new_session=True)
+        if sys.platform == "win32":
+            def quote(value):
+                return "'" + str(value).replace("'", "''") + "'"
+            command = "Wait-Process -Id " + str(os.getpid()) + " -ErrorAction SilentlyContinue; & " + " ".join(quote(a) for a in args) + "; exit $LASTEXITCODE"
+            import base64
+            encoded = base64.b64encode(command.encode("utf-16-le")).decode("ascii")
+            subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
+                             stdin=subprocess.DEVNULL, stdout=output, stderr=output,
+                             creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
+        else:
+            subprocess.Popen(["/bin/sh", "-c", script, "alias-worker", str(os.getpid()), *args],
+                             stdin=subprocess.DEVNULL, stdout=output, stderr=output, start_new_session=True)
     return str(log)
 
 class Options(unohelper.Base, XJobExecutor):
