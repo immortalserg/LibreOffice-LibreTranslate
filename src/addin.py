@@ -23,6 +23,9 @@ class CalcAddIn(unohelper.Base, XLibreTranslate, XServiceInfo):
         except Exception as exc:
             return "LibreTranslate: " + type(exc).__name__
 
+    def lt(self, text, source, target):
+        return self.libretranslate(text, source, target)
+
     def googletranslate(self, text, source, target):
         return self.libretranslate(text, source, target)
 
