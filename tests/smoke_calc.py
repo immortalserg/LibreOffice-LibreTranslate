@@ -63,7 +63,21 @@ with tempfile.TemporaryDirectory() as root:
             cell.Formula = '=GOOGLETRANSLATE(A1;"en";"fr")'
             doc.calculateAll()
             assert cell.Error != 0, "Google alias must not be registered"
-        assert sm.createInstanceWithContext("org.libretranslate.Options", ctx) is not None
+        options = sm.createInstanceWithContext("org.libretranslate.Options", ctx)
+        assert options is not None
+        if "--uno-alias" in sys.argv:
+            manager = ctx.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
+            def installed():
+                return any(p.getIdentifier().IsPresent and p.getIdentifier().Value == "org.libretranslate.googlealias"
+                           for p in manager.getDeployedExtensions("user", None, None))
+            assert not installed()
+            options.trigger("alias-enable")
+            assert installed()
+            options.trigger("alias-enable")
+            assert installed()
+            options.trigger("alias-disable")
+            assert not installed()
+            print("UNO alias enable, repeat and disable OK")
         doc.close(True)
         desktop.terminate()
     finally:
