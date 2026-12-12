@@ -1,5 +1,7 @@
 import json
 import sys
+import tempfile
+import shutil
 
 def trace(message):
     print('LibreTranslate deployment: ' + message, file=sys.stderr, flush=True)
@@ -70,7 +72,12 @@ def set_alias(context, wanted):
         provider = context.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
         location = provider.getPackageLocation("org.libretranslate.calc")
         trace("adding package: " + location)
-        manager.addExtension(location + "/google-alias.oxt", (), "user", abort, environment)
+        with tempfile.TemporaryDirectory(prefix="libretranslate-") as directory:
+            source = Path(uno.fileUrlToSystemPath(location)) / "google-alias.oxt"
+            target = Path(directory) / "google-alias.oxt"
+            shutil.copyfile(source, target)
+            properties = uno.Any("[]com.sun.star.beans.NamedValue", ())
+            uno.invoke(manager, "addExtension", (target.as_uri(), properties, "user", abort, environment))
         trace("package added")
     elif not wanted:
         for package in packages:
