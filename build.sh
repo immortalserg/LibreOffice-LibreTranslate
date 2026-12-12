@@ -7,7 +7,9 @@ mkdir -p dist
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp -R extension/. "$work/"
-cp src/*.py "$work/"
+cp src/addin.py src/options.py "$work/"
+mkdir -p "$work/pythonpath"
+cp src/translate_client.py src/settings.py "$work/pythonpath/"
 if [[ -x "$SDK/bin/unoidl-write" ]]; then
     "$SDK/bin/unoidl-write" "$OFFICE/program/types.rdb" idl/XLibreTranslate.idl "$work/types.rdb"
 else
