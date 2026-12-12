@@ -37,6 +37,7 @@ with tempfile.TemporaryDirectory() as root:
     def session(compat, action=None):
         pipe = "libretranslate_smoke_" + str(os.getpid()) + "_" + str(time.monotonic_ns())
         process = subprocess.Popen([os.environ.get("LO_SOFFICE", "soffice"), profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
+        previous_logs = set(Path(tempfile.gettempdir()).glob("libretranslate-*/deployment.log"))
         try:
             local = uno.getComponentContext()
             resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
@@ -83,6 +84,17 @@ with tempfile.TemporaryDirectory() as root:
                 process.terminate()
                 process.wait(timeout=15)
         if action:
+            for _ in range(90):
+                logs = set(Path(tempfile.gettempdir()).glob("libretranslate-*/deployment.log")) - previous_logs
+                if len(logs) == 1:
+                    log = next(iter(logs))
+                    done = log.with_name("deployment.done")
+                    if done.exists() and done.read_text().strip():
+                        assert done.read_text().strip() == "0", log.read_text(errors="replace")
+                        break
+                time.sleep(1)
+            else:
+                raise AssertionError("Deferred worker did not signal completion: " + str(logs))
             for _ in range(60):
                 result = subprocess.run([os.environ.get("LO_UNOPKG", "unopkg"), profile, "list"], capture_output=True, text=True, timeout=30)
                 if result.returncode == 0 and ("org.libretranslate.googlealias" in result.stdout) == (action == "alias-enable"):
