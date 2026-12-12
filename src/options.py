@@ -73,11 +73,11 @@ def set_alias(context, wanted):
     profile = expander.expandMacros("$UserInstallation")
     if not profile.startswith("file:"):
         raise ValueError("Cannot determine LibreOffice profile")
-    executable = shutil.which("unopkg.exe" if sys.platform == "win32" else "unopkg")
+    executable = shutil.which("unopkg.com" if sys.platform == "win32" else "unopkg")
     if not executable and sys.platform == "win32":
         program = expander.expandMacros("$BRAND_BASE_DIR")
         if program.startswith("file:"):
-            candidate = Path(uno.fileUrlToSystemPath(program)) / "program" / "unopkg.exe"
+            candidate = Path(uno.fileUrlToSystemPath(program)) / "program" / "unopkg.com"
             if candidate.is_file():
                 executable = str(candidate)
     if not executable:
@@ -104,6 +104,7 @@ def set_alias(context, wanted):
         else:
             subprocess.Popen(["/bin/sh", "-c", script, "alias-worker", str(os.getpid()), *args],
                              stdin=subprocess.DEVNULL, stdout=output, stderr=output, start_new_session=True)
+    print("LibreTranslate deployment log: " + str(log), file=sys.stderr, flush=True)
     return str(log)
 
 class Options(unohelper.Base, XJobExecutor):
