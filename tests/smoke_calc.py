@@ -1,0 +1,59 @@
+import json
+import os
+import subprocess
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import uno
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert self.path == "/translate"
+        assert data["q"] == "hello"
+        assert data["target"] == "fr"
+        body = b'{"translatedText":"bonjour"}'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+os.environ["LIBRETRANSLATE_URL"] = "http://127.0.0.1:" + str(server.server_port)
+with tempfile.TemporaryDirectory() as root:
+    profile = "-env:UserInstallation=" + Path(root).as_uri()
+    subprocess.run(["unopkg", profile, "add", "--force", str(Path("dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
+    pipe = "libretranslate_smoke_" + str(os.getpid())
+    process = subprocess.Popen(["soffice", profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
+    try:
+        local = uno.getComponentContext()
+        resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+        for _ in range(60):
+            try:
+                ctx = resolver.resolve("uno:pipe,name=" + pipe + ";urp;StarOffice.ComponentContext")
+                break
+            except Exception:
+                time.sleep(0.5)
+        else:
+            raise RuntimeError("LibreOffice did not start")
+        sm = ctx.ServiceManager
+        desktop = sm.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+        doc = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
+        sheet = doc.Sheets.getByIndex(0)
+        sheet.getCellRangeByName("A1").String = "hello"
+        for name in ("LIBRETRANSLATE", "GOOGLETRANSLATE"):
+            cell = sheet.getCellRangeByName("B1")
+            cell.Formula = '='+name+'(A1;"en";"fr")'
+            doc.calculateAll()
+            assert cell.String == "bonjour", (name, cell.Formula, cell.String, cell.Error)
+            print(name, "OK")
+        assert sm.createInstanceWithContext("org.libretranslate.Options", ctx) is not None
+        doc.close(True)
+        desktop.terminate()
+    finally:
+        process.terminate()
+        process.wait(timeout=15)
+server.shutdown()
