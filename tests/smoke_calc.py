@@ -81,6 +81,42 @@ with tempfile.TemporaryDirectory() as root:
                 assert cell.Error != 0, "Google alias must not be registered"
             options = sm.createInstanceWithContext("org.libretranslate.Options", ctx)
             assert options is not None
+            if "--range" in sys.argv:
+                sheet.getCellRangeByName("A3").String = "hello"
+                sheet.getCellRangeByName("A3").CellBackColor = 0xABCDEF
+                sheet.getCellRangeByName("B3").Value = 42
+                sheet.getCellRangeByName("C3").Formula = "=B3+1"
+                selection = sheet.getCellRangeByName("A3:C3")
+                doc.getCurrentController().select(selection)
+                sheet.getCellRangeByName("D3").String = "occupied"
+                try:
+                    options.trigger("range-test:right")
+                except Exception:
+                    pass
+                else:
+                    raise AssertionError("Occupied destination was accepted")
+                assert sheet.getCellRangeByName("D3").String == "occupied"
+                sheet.getCellRangeByName("D3").String = ""
+                options.trigger("range-test:right")
+                assert sheet.getCellRangeByName("D3").String == "bonjour"
+                assert sheet.getCellRangeByName("D3").CellBackColor == 0xABCDEF
+                assert sheet.getCellRangeByName("E3").Value == 42
+                assert sheet.getCellRangeByName("F3").Formula == "=E3+1"
+                assert sheet.getCellRangeByName("A3").String == "hello"
+                options.trigger("range-test:new_sheet")
+                translated = doc.Sheets.getByName("Translation")
+                assert translated.getCellRangeByName("A3").String == "bonjour"
+                assert translated.getCellRangeByName("B3").Value == 42
+                assert translated.getCellRangeByName("C3").getType().value == "FORMULA"
+                assert translated.getCellRangeByName("A3").CellBackColor == 0xABCDEF
+                assert sheet.getCellRangeByName("A3").String == "hello"
+                doc.getCurrentController().setActiveSheet(sheet)
+                doc.getCurrentController().select(selection)
+                options.trigger("range-test:replace")
+                assert sheet.getCellRangeByName("A3").String == "bonjour"
+                assert sheet.getCellRangeByName("B3").Value == 42
+                assert sheet.getCellRangeByName("C3").Formula == "=B3+1"
+                print("All range translation modes OK")
             if action:
                 manager = ctx.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
                 def installed():
