@@ -1,4 +1,6 @@
 import json
+import uno
+from pathlib import Path
 from urllib.request import urlopen
 import unohelper
 from com.sun.star.task import XJobExecutor
@@ -29,7 +31,12 @@ class Options(unohelper.Base, XJobExecutor):
         sm = self.context.ServiceManager
         model = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", self.context)
         model.Width = 260
-        model.Height = 125
+        model.Height = 150
+        manager = self.context.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
+        alias_id = "org.libretranslate.googlealias"
+        def alias_enabled():
+            return any(p.getIdentifier().Value == alias_id for p in manager.getDeployedExtensions("user", None, None))
+        enabled = alias_enabled()
         model.Title = "LibreTranslate"
         def add(name, kind, x, y, w, h, **props):
             item = model.createInstance("com.sun.star.awt.UnoControl" + kind + "Model")
@@ -45,8 +52,9 @@ class Options(unohelper.Base, XJobExecutor):
         add("key", "Edit", 8, 50, 244, 14, Text=cfg["api_key"], EchoChar=42)
         add("test", "Button", 8, 70, 90, 14, Label="Test connection")
         add("status", "FixedText", 8, 87, 244, 12, Label="")
-        add("ok", "Button", 144, 105, 50, 14, Label="Save", PushButtonType=1)
-        add("cancel", "Button", 202, 105, 50, 14, Label="Cancel", PushButtonType=2)
+        add("google", "CheckBox", 8, 103, 244, 12, Label="Enable GOOGLETRANSLATE (restart required)", State=int(enabled))
+        add("ok", "Button", 144, 130, 50, 14, Label="Save", PushButtonType=1)
+        add("cancel", "Button", 202, 130, 50, 14, Label="Cancel", PushButtonType=2)
         dialog = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", self.context)
         dialog.setModel(model)
         toolkit = sm.createInstanceWithContext("com.sun.star.awt.Toolkit", self.context)
@@ -57,8 +65,16 @@ class Options(unohelper.Base, XJobExecutor):
             while dialog.execute() == 1:
                 try:
                     save_settings(dialog.getControl("url").getText(), dialog.getControl("key").getText())
+                    wanted = bool(dialog.getControl("google").getState())
+                    if wanted != alias_enabled():
+                        if wanted:
+                            provider = self.context.getValueByName("/singletons/com.sun.star.deployment.PackageInformationProvider")
+                            location = provider.getPackageLocation("org.libretranslate.calc")
+                            manager.addExtension(location + "/google-alias.oxt", (), "user", None, None)
+                        else:
+                            manager.removeExtension(alias_id, "google-alias.oxt", "user", None, None)
                     break
-                except ValueError as exc:
+                except Exception as exc:
                     dialog.getControl("status").getModel().Label = str(exc)
         finally:
             dialog.dispose()
