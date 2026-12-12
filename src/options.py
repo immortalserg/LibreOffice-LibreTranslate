@@ -117,7 +117,19 @@ class Options(unohelper.Base, XJobExecutor):
             from range_translate import translate_selection
             desktop = self.context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", self.context)
             doc = desktop.getCurrentComponent()
-            translate_selection(doc, doc.getCurrentSelection(), load_settings(), "en", "fr", args.split(":", 1)[1])
+            if doc is None:
+                components = desktop.getComponents().createEnumeration()
+                candidates = []
+                while components.hasMoreElements():
+                    component = components.nextElement()
+                    if component.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
+                        candidates.append(component)
+                if len(candidates) == 1:
+                    doc = candidates[0]
+            if doc is None or not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
+                raise ValueError("No unambiguous Calc document available")
+            selection = doc.getCurrentController().getSelection()
+            translate_selection(doc, selection, load_settings(), "en", "fr", args.split(":", 1)[1])
             return
         if args == "alias-enable":
             set_alias(self.context, True)
