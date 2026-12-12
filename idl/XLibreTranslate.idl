@@ -2,6 +2,7 @@
 module org { module libretranslate {
 interface XLibreTranslate : com::sun::star::uno::XInterface {
  string libretranslate([in] string text, [in] string source, [in] string target);
+ string lt([in] string text, [in] string source, [in] string target);
  string googletranslate([in] string text, [in] string source, [in] string target);
 };
 }; };
