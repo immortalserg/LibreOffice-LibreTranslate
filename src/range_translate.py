@@ -42,3 +42,54 @@ def apply_in_place(selection, changes):
             cell.setString(original)
         raise
     return len(applied)
+
+def translate_selection(document, selection, settings, source, target, mode, translator=translate):
+    """Translate a contiguous range, optionally copying it first."""
+    if mode not in ("replace", "right", "new_sheet"):
+        raise ValueError("Unknown destination mode")
+    address = selection.getRangeAddress()
+    width = address.EndColumn - address.StartColumn + 1
+    height = address.EndRow - address.StartRow + 1
+    sheets = document.getSheets()
+    sheet = sheets.getByIndex(address.Sheet)
+    changes = plan_range(selection, settings, source, target, translator)
+    if mode == "replace":
+        return apply_in_place(selection, changes)
+    created = None
+    if mode == "right":
+        col, row = address.EndColumn + 1, address.StartRow
+        if col + width > sheet.getColumns().getCount():
+            raise ValueError("Not enough columns for translation")
+        destination = sheet.getCellRangeByPosition(col, row, col + width - 1, row + height - 1)
+        for y in range(height):
+            for x in range(width):
+                if destination.getCellByPosition(x, y).getType().value != "EMPTY":
+                    raise ValueError("Destination contains data")
+    else:
+        col, row = address.StartColumn, address.StartRow
+        name = "Translation"
+        index = 2
+        while sheets.hasByName(name):
+            name = "Translation " + str(index)
+            index += 1
+        sheets.insertNewByName(name, sheets.getCount())
+        created = name
+        sheet = sheets.getByName(name)
+        destination = sheet.getCellRangeByPosition(col, row, col + width - 1, row + height - 1)
+    undo = document.getUndoManager()
+    undo.enterUndoContext("LibreTranslate")
+    copied = False
+    try:
+        sheet.copyRange(sheet.getCellByPosition(col, row).getCellAddress(), address)
+        copied = True
+        count = apply_in_place(destination, changes)
+    except Exception:
+        undo.leaveUndoContext()
+        if copied and undo.isUndoPossible():
+            undo.undo()
+        if created and sheets.hasByName(created):
+            sheets.removeByName(created)
+        raise
+    else:
+        undo.leaveUndoContext()
+        return count
