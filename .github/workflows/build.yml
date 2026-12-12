@@ -16,6 +16,7 @@ jobs:
       - run: unzip -t dist/LibreOffice-LibreTranslate.oxt
       - run: /usr/bin/python3 tests/smoke_calc.py
       - run: /usr/bin/python3 tests/smoke_calc.py --enable-alias
+      - run: /usr/bin/python3 tests/smoke_calc.py --remove-alias
       - uses: actions/upload-artifact@v4
         with:
           name: LibreOffice-LibreTranslate
