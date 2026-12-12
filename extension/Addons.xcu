@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" oor:name="Addons" oor:package="org.openoffice.Office">
+ <node oor:name="AddonUI">
+  <node oor:name="OfficeMenuBar">
+   <node oor:name="org.libretranslate.menu" oor:op="replace">
+    <prop oor:name="Title"><value>LibreTranslate</value></prop>
+    <prop oor:name="Context"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
+    <node oor:name="Submenu">
+     <node oor:name="settings" oor:op="replace">
+      <prop oor:name="URL"><value>service:org.libretranslate.Options?settings</value></prop>
+      <prop oor:name="Title"><value xml:lang="en">Settings</value><value xml:lang="ru">Настройки</value><value xml:lang="fr">Paramètres</value><value xml:lang="de">Einstellungen</value></prop>
+      <prop oor:name="Target"><value>_self</value></prop>
+      <prop oor:name="Context"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
+     </node>
+    </node>
+   </node>
+  </node>
+ </node>
+</oor:component-data>
