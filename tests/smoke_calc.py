@@ -24,9 +24,14 @@ class Handler(BaseHTTPRequestHandler):
 server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 os.environ["LIBRETRANSLATE_URL"] = "http://127.0.0.1:" + str(server.server_port)
+import zipfile
 with tempfile.TemporaryDirectory() as root:
     profile = "-env:UserInstallation=" + Path(root).as_uri()
-    subprocess.run(["unopkg", profile, "add", "--force", str(Path(sys.argv[1] if len(sys.argv)>1 else "dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
+    subprocess.run(["unopkg", profile, "add", "--force", str(Path("dist/LibreOffice-LibreTranslate.oxt").resolve())], check=True, timeout=60)
+    if "--enable-alias" in sys.argv:
+        with zipfile.ZipFile("dist/LibreOffice-LibreTranslate.oxt") as archive:
+            alias = archive.extract("google-alias.oxt", root)
+        subprocess.run(["unopkg", profile, "add", "--force", alias], check=True, timeout=60)
     pipe = "libretranslate_smoke_" + str(os.getpid())
     process = subprocess.Popen(["soffice", profile, "--headless", "--norestore", "--nodefault", "--accept=pipe,name=" + pipe + ";urp;StarOffice.ComponentContext"])
     try:
@@ -45,7 +50,7 @@ with tempfile.TemporaryDirectory() as root:
         doc = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
         sheet = doc.Sheets.getByIndex(0)
         sheet.getCellRangeByName("A1").String = "hello"
-        compat = len(sys.argv)>1 and "GoogleCompat" in sys.argv[1]
+        compat = "--enable-alias" in sys.argv
         for name in (("LIBRETRANSLATE", "LT", "GOOGLETRANSLATE") if compat else ("LIBRETRANSLATE", "LT")):
             cell = sheet.getCellRangeByName("B1")
             cell.Formula = '='+name+'(A1;"en";"fr")'
