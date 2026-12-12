@@ -22,9 +22,41 @@ jobs:
         with:
           name: LibreOffice-LibreTranslate
           path: dist/LibreOffice-LibreTranslate.oxt
+  windows:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: LibreOffice-LibreTranslate
+          path: dist
+      - name: Install LibreOffice
+        shell: pwsh
+        run: choco install libreoffice-fresh -y --no-progress
+      - name: Test Calc on Windows
+        shell: pwsh
+        run: |
+          $program = Join-Path $env:ProgramFiles 'LibreOffice\program'
+          $env:PATH = "$program;$env:PATH"
+          $env:LO_UNOPKG = Join-Path $program 'unopkg.com'
+          $env:LO_SOFFICE = Join-Path $program 'soffice.com'
+          $python = Join-Path $program 'python.exe'
+          & $python tests/smoke_calc.py --uno-alias
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  release:
+    needs: [build, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: LibreOffice-LibreTranslate
+          path: dist
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${GITHUB_REF_NAME}" dist/LibreOffice-LibreTranslate.oxt --generate-notes --prerelease
-
