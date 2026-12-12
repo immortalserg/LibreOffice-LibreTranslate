@@ -1,9 +1,9 @@
-import os
 import uno
 import unohelper
 from org.libretranslate import XLibreTranslate
 from com.sun.star.lang import XServiceInfo
 from translate_client import translate
+from settings import load_settings
 
 IMPLEMENTATION = "org.libretranslate.CalcAddIn"
 SERVICES = ("com.sun.star.sheet.AddIn", IMPLEMENTATION)
@@ -13,12 +13,13 @@ class CalcAddIn(unohelper.Base, XLibreTranslate, XServiceInfo):
         self.context = context
 
     def libretranslate(self, text, source, target):
-        url = os.environ.get("LIBRETRANSLATE_URL", "")
-        if not url:
-            return "LibreTranslate: configure LIBRETRANSLATE_URL"
         try:
+            settings = load_settings()
+            url = settings["url"]
+            if not url:
+                return "LibreTranslate: configure server URL"
             return translate(url, text, source or "auto", target,
-                             os.environ.get("LIBRETRANSLATE_API_KEY", ""))
+                             settings["api_key"])
         except Exception as exc:
             return "LibreTranslate: " + type(exc).__name__
 
