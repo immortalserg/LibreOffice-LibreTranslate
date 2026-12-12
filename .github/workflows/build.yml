@@ -18,6 +18,7 @@ jobs:
       - run: /usr/bin/python3 tests/smoke_calc.py --enable-alias
       - run: /usr/bin/python3 tests/smoke_calc.py --remove-alias
       - run: /usr/bin/python3 tests/smoke_calc.py --uno-alias
+      - run: /usr/bin/python3 tests/smoke_calc.py --range
       - name: Test upgrade from v0.1.1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,6 +52,8 @@ jobs:
           $env:LO_UNOPKG = Join-Path $program 'unopkg.com'
           $env:LO_SOFFICE = Join-Path $program 'soffice.com'
           $python = Join-Path $program 'python.exe'
+          & $python tests/smoke_calc.py --range
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $python tests/smoke_calc.py --uno-alias
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   release:
