@@ -9,7 +9,7 @@ trap 'rm -rf "$work"' EXIT
 cp -R extension/. "$work/"
 cp src/addin.py src/options.py "$work/"
 mkdir -p "$work/pythonpath"
-cp src/translate_client.py src/settings.py "$work/pythonpath/"
+cp src/translate_client.py src/settings.py src/range_translate.py "$work/pythonpath/"
 cp idl/XLibreTranslate.idl "$work/XLibreTranslate.idl"
 variant="${1:-standard}"
 output="dist/LibreOffice-LibreTranslate.oxt"
