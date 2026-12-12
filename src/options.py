@@ -113,6 +113,12 @@ class Options(unohelper.Base, XJobExecutor):
     def __init__(self, context):
         self.context = context
     def trigger(self, args):
+        if args.startswith("range-test:"):
+            from range_translate import translate_selection
+            desktop = self.context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", self.context)
+            doc = desktop.getCurrentComponent()
+            translate_selection(doc, doc.getCurrentSelection(), load_settings(), "en", "fr", args.split(":", 1)[1])
+            return
         if args == "alias-enable":
             set_alias(self.context, True)
             return
