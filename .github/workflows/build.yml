@@ -12,9 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libreoffice-calc libreoffice-dev python3-uno
       - run: python3 -m unittest discover -s tests -v
-      - run: bash build.sh
+      - run: bash build.sh && bash build.sh google
       - run: unzip -t dist/LibreOffice-LibreTranslate.oxt
       - run: /usr/bin/python3 tests/smoke_calc.py
+      - run: /usr/bin/python3 tests/smoke_calc.py dist/LibreOffice-LibreTranslate-GoogleCompat.oxt
       - uses: actions/upload-artifact@v4
         with:
           name: LibreOffice-LibreTranslate
@@ -23,5 +24,5 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/LibreOffice-LibreTranslate.oxt --generate-notes --prerelease
+        run: gh release create "${GITHUB_REF_NAME}" dist/*.oxt --generate-notes --prerelease
 
