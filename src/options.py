@@ -17,6 +17,152 @@ from com.sun.star.ucb import XCommandEnvironment, XProgressHandler
 from com.sun.star.task import XInteractionHandler, XInteractionApprove, XInteractionAbort
 from settings import load_settings, save_settings, save_preferences
 
+
+UI_TRANSLATIONS = {
+    "ru": {
+        "Translate selection": "Перевести выделенное",
+        "Source language": "Исходный язык",
+        "Auto detect": "Автоопределение",
+        "Target language": "Язык перевода",
+        "Destination": "Размещение",
+        "New sheet": "На новый лист",
+        "To the right": "Справа",
+        "Replace original": "Заменить оригинал",
+        "Translate": "Перевести",
+        "Cancel": "Отмена",
+        "Server URL": "Адрес сервера",
+        "API key (optional)": "Ключ API (необязательно)",
+        "Test connection": "Проверить соединение",
+        "Enable GOOGLETRANSLATE (restart required)": "Включить GOOGLETRANSLATE (нужен перезапуск)",
+        "Save": "Сохранить",
+        "Close": "Закрыть",
+        "Close LibreOffice fully; wait a few seconds before reopening.": "Полностью закройте LibreOffice и подождите несколько секунд.",
+        "No languages available": "Нет доступных языков",
+        "Translated cells: ": "Переведено ячеек: "
+    },
+    "fr": {
+        "Translate selection": "Traduire la sélection",
+        "Source language": "Langue source",
+        "Auto detect": "Détection automatique",
+        "Target language": "Langue cible",
+        "Destination": "Destination",
+        "New sheet": "Nouvelle feuille",
+        "To the right": "À droite",
+        "Replace original": "Remplacer le texte original",
+        "Translate": "Traduire",
+        "Cancel": "Annuler",
+        "Server URL": "URL du serveur",
+        "API key (optional)": "Clé API (facultative)",
+        "Test connection": "Tester la connexion",
+        "Enable GOOGLETRANSLATE (restart required)": "Activer GOOGLETRANSLATE (redémarrage requis)",
+        "Save": "Enregistrer",
+        "Close": "Fermer",
+        "Close LibreOffice fully; wait a few seconds before reopening.": "Fermez complètement LibreOffice et attendez quelques secondes.",
+        "No languages available": "Aucune langue disponible",
+        "Translated cells: ": "Cellules traduites : "
+    },
+    "de": {
+        "Translate selection": "Auswahl übersetzen",
+        "Source language": "Ausgangssprache",
+        "Auto detect": "Automatisch erkennen",
+        "Target language": "Zielsprache",
+        "Destination": "Ziel",
+        "New sheet": "Neues Tabellenblatt",
+        "To the right": "Rechts daneben",
+        "Replace original": "Original ersetzen",
+        "Translate": "Übersetzen",
+        "Cancel": "Abbrechen",
+        "Server URL": "Server-URL",
+        "API key (optional)": "API-Schlüssel (optional)",
+        "Test connection": "Verbindung testen",
+        "Enable GOOGLETRANSLATE (restart required)": "GOOGLETRANSLATE aktivieren (Neustart nötig)",
+        "Save": "Speichern",
+        "Close": "Schließen",
+        "Close LibreOffice fully; wait a few seconds before reopening.": "LibreOffice vollständig schließen und einige Sekunden warten.",
+        "No languages available": "Keine Sprachen verfügbar",
+        "Translated cells: ": "Übersetzte Zellen: "
+    },
+    "it": {
+        "Translate selection": "Traduci selezione",
+        "Source language": "Lingua di origine",
+        "Auto detect": "Rilevamento automatico",
+        "Target language": "Lingua di destinazione",
+        "Destination": "Destinazione",
+        "New sheet": "Nuovo foglio",
+        "To the right": "A destra",
+        "Replace original": "Sostituisci originale",
+        "Translate": "Traduci",
+        "Cancel": "Annulla",
+        "Server URL": "URL del server",
+        "API key (optional)": "Chiave API (facoltativa)",
+        "Test connection": "Verifica connessione",
+        "Enable GOOGLETRANSLATE (restart required)": "Attiva GOOGLETRANSLATE (riavvio necessario)",
+        "Save": "Salva",
+        "Close": "Chiudi",
+        "Close LibreOffice fully; wait a few seconds before reopening.": "Chiudi completamente LibreOffice e attendi alcuni secondi.",
+        "No languages available": "Nessuna lingua disponibile",
+        "Translated cells: ": "Celle tradotte: "
+    },
+    "es": {
+        "Translate selection": "Traducir selección",
+        "Source language": "Idioma de origen",
+        "Auto detect": "Detección automática",
+        "Target language": "Idioma de destino",
+        "Destination": "Destino",
+        "New sheet": "Nueva hoja",
+        "To the right": "A la derecha",
+        "Replace original": "Reemplazar original",
+        "Translate": "Traducir",
+        "Cancel": "Cancelar",
+        "Server URL": "URL del servidor",
+        "API key (optional)": "Clave API (opcional)",
+        "Test connection": "Probar conexión",
+        "Enable GOOGLETRANSLATE (restart required)": "Activar GOOGLETRANSLATE (requiere reinicio)",
+        "Save": "Guardar",
+        "Close": "Cerrar",
+        "Close LibreOffice fully; wait a few seconds before reopening.": "Cierre LibreOffice por completo y espere unos segundos.",
+        "No languages available": "No hay idiomas disponibles",
+        "Translated cells: ": "Celdas traducidas: "
+    },
+    "lb": {
+        "Translate selection": "Auswiel iwwersetzen",
+        "Source language": "Quellsprooch",
+        "Auto detect": "Automatesch erkennen",
+        "Target language": "Zilsprooch",
+        "Destination": "Zil",
+        "New sheet": "Neit Tabellenblat",
+        "To the right": "Riets",
+        "Replace original": "Original ersetzen",
+        "Translate": "Iwwersetzen",
+        "Cancel": "Ofbriechen",
+        "Server URL": "Server-URL",
+        "API key (optional)": "API-Schlëssel (optional)",
+        "Test connection": "Verbindung testen",
+        "Enable GOOGLETRANSLATE (restart required)": "GOOGLETRANSLATE aktivéieren (Neistart néideg)",
+        "Save": "Späicheren",
+        "Close": "Zoumaachen",
+        "Close LibreOffice fully; wait a few seconds before reopening.": "Maacht LibreOffice ganz zou a waart e puer Sekonnen.",
+        "No languages available": "Keng Sprooche verfügbar",
+        "Translated cells: ": "Iwwersaten Zellen: "
+    }
+}
+
+def ui_translator(context):
+    try:
+        sm = context.ServiceManager
+        provider = sm.createInstanceWithContext("com.sun.star.configuration.ConfigurationProvider", context)
+        arg = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+        arg.Name = "nodepath"
+        arg.Value = "/org.openoffice.Setup/L10N"
+        config = provider.createInstanceWithArguments("com.sun.star.configuration.ConfigurationAccess", (arg,))
+        locale = config.getPropertyValue("ooLocale")
+        lang = locale.replace("_", "-").split("-")[0].lower()
+        if lang == "lu":
+            lang = "lb"
+    except Exception:
+        lang = "en"
+    return lambda text: UI_TRANSLATIONS.get(lang, {}).get(text, text)
+
 class Listener(unohelper.Base, XActionListener):
     def __init__(self, dialog):
         self.dialog = dialog
@@ -111,6 +257,7 @@ def set_alias(context, wanted):
 
 
 def show_range_dialog(context, doc, selection):
+    tr = ui_translator(context)
     from range_translate import translate_selection
     sm = context.ServiceManager
     toolkit = sm.createInstanceWithContext("com.sun.star.awt.Toolkit", context)
@@ -129,12 +276,12 @@ def show_range_dialog(context, doc, selection):
         codes = [x["code"] for x in languages if x["code"] != "auto"]
         labels = tuple(x["name"] + " (" + x["code"] + ")" for x in languages if x["code"] != "auto")
         if not codes:
-            raise ValueError("No languages available")
+            raise ValueError(tr("No languages available"))
     except Exception as exc:
         message(str(exc))
         return
     model = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", context)
-    model.Width, model.Height, model.Title = 260, 145, "Translate selection"
+    model.Width, model.Height, model.Title = 260, 145, tr("Translate selection")
     def add(name, kind, x, y, w, h, **props):
         item = model.createInstance("com.sun.star.awt.UnoControl" + kind + "Model")
         item.Name = name
@@ -142,14 +289,14 @@ def show_range_dialog(context, doc, selection):
         for key, value in props.items():
             setattr(item, key, value)
         model.insertByName(name, item)
-    add("sourceLabel", "FixedText", 8, 8, 244, 10, Label="Source language")
-    add("source", "ListBox", 8, 20, 244, 14, Dropdown=True, StringItemList=("Auto detect",) + labels)
-    add("targetLabel", "FixedText", 8, 39, 244, 10, Label="Target language")
+    add("sourceLabel", "FixedText", 8, 8, 244, 10, Label=tr("Source language"))
+    add("source", "ListBox", 8, 20, 244, 14, Dropdown=True, StringItemList=(tr("Auto detect"),) + labels)
+    add("targetLabel", "FixedText", 8, 39, 244, 10, Label=tr("Target language"))
     add("target", "ListBox", 8, 51, 244, 14, Dropdown=True, StringItemList=labels)
-    add("modeLabel", "FixedText", 8, 70, 244, 10, Label="Destination")
-    add("mode", "ListBox", 8, 82, 244, 14, Dropdown=True, StringItemList=("New sheet", "To the right", "Replace original"))
-    add("ok", "Button", 144, 120, 50, 14, Label="Translate", PushButtonType=1)
-    add("cancel", "Button", 202, 120, 50, 14, Label="Cancel", PushButtonType=2)
+    add("modeLabel", "FixedText", 8, 70, 244, 10, Label=tr("Destination"))
+    add("mode", "ListBox", 8, 82, 244, 14, Dropdown=True, StringItemList=(tr("New sheet"), tr("To the right"), tr("Replace original")))
+    add("ok", "Button", 144, 120, 50, 14, Label=tr("Translate"), PushButtonType=1)
+    add("cancel", "Button", 202, 120, 50, 14, Label=tr("Cancel"), PushButtonType=2)
     dialog = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", context)
     dialog.setModel(model)
     dialog.createPeer(toolkit, parent)
@@ -167,7 +314,7 @@ def show_range_dialog(context, doc, selection):
     try:
         count = translate_selection(doc, selection, cfg, source, target, mode)
         save_preferences(source, target, mode)
-        message("Translated cells: " + str(count), "infobox")
+        message(tr("Translated cells: ") + str(count), "infobox")
     except Exception as exc:
         message(str(exc))
 
@@ -175,6 +322,7 @@ class Options(unohelper.Base, XJobExecutor):
     def __init__(self, context):
         self.context = context
     def trigger(self, args):
+        tr = ui_translator(self.context)
         if args == "translate-selection" or args.startswith("range-test:"):
             from range_translate import translate_selection
             desktop = self.context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", self.context)
@@ -216,15 +364,15 @@ class Options(unohelper.Base, XJobExecutor):
                 setattr(item, key, value)
             model.insertByName(name, item)
         cfg = load_settings()
-        add("urlLabel", "FixedText", 8, 8, 244, 10, Label="Server URL")
+        add("urlLabel", "FixedText", 8, 8, 244, 10, Label=tr("Server URL"))
         add("url", "Edit", 8, 20, 244, 14, Text=cfg["url"])
-        add("keyLabel", "FixedText", 8, 38, 244, 10, Label="API key (optional)")
+        add("keyLabel", "FixedText", 8, 38, 244, 10, Label=tr("API key (optional)"))
         add("key", "Edit", 8, 50, 244, 14, Text=cfg["api_key"], EchoChar=42)
-        add("test", "Button", 8, 70, 90, 14, Label="Test connection")
+        add("test", "Button", 8, 70, 90, 14, Label=tr("Test connection"))
         add("status", "FixedText", 8, 87, 244, 12, Label="")
-        add("google", "CheckBox", 8, 103, 244, 12, Label="Enable GOOGLETRANSLATE (restart required)", State=int(enabled))
-        add("ok", "Button", 144, 130, 50, 14, Label="Save", PushButtonType=1)
-        add("cancel", "Button", 202, 130, 50, 14, Label="Cancel", PushButtonType=2)
+        add("google", "CheckBox", 8, 103, 244, 12, Label=tr("Enable GOOGLETRANSLATE (restart required)"), State=int(enabled))
+        add("ok", "Button", 144, 130, 50, 14, Label=tr("Save"), PushButtonType=1)
+        add("cancel", "Button", 202, 130, 50, 14, Label=tr("Cancel"), PushButtonType=2)
         dialog = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", self.context)
         dialog.setModel(model)
         toolkit = sm.createInstanceWithContext("com.sun.star.awt.Toolkit", self.context)
@@ -238,8 +386,8 @@ class Options(unohelper.Base, XJobExecutor):
                     wanted = bool(dialog.getControl("google").getState())
                     log = set_alias(self.context, wanted)
                     if log:
-                        dialog.getControl("status").getModel().Label = "Close LibreOffice fully; wait a few seconds before reopening."
-                        dialog.getControl("ok").getModel().Label = "Close"
+                        dialog.getControl("status").getModel().Label = tr("Close LibreOffice fully; wait a few seconds before reopening.")
+                        dialog.getControl("ok").getModel().Label = tr("Close")
                         dialog.execute()
                     break
                 except Exception as exc:
