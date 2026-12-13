@@ -20,8 +20,8 @@ if [[ "$variant" == "google" ]]; then
     mv "$work/XLibreTranslate.idl" "$work/XGoogleAlias.idl"
     sed -i 's/XLibreTranslate/XGoogleAlias/g; s/org.libretranslate.CalcAddIn/org.libretranslate.GoogleAlias/g' "$work/addin.py"
     sed -i 's/org.libretranslate.calc/org.libretranslate.googlealias/g; s/LibreTranslate for Calc/LibreTranslate Google alias/g' "$work/description.xml"
-    sed -i '/options.py/d; /Addons.xcu/d' "$work/META-INF/manifest.xml"
-    rm "$work/options.py" "$work/Addons.xcu"
+    sed -i '/options.py/d; /Addons.xcu/d; /Jobs.xcu/d' "$work/META-INF/manifest.xml"
+    rm "$work/options.py" "$work/Addons.xcu" "$work/Jobs.xcu"
     python3 - "$work/CalcAddIn.xcu" <<'PYALIAS'
 import pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
