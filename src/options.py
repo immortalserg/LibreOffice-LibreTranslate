@@ -259,7 +259,7 @@ def set_alias(context, wanted):
 
 def show_range_dialog(context, doc, selection):
     tr = ui_translator(context)
-    from range_translate import translate_selection
+    from range_translate import translate_selection, TranslationCancelled
     sm = context.ServiceManager
     toolkit = sm.createInstanceWithContext("com.sun.star.awt.Toolkit", context)
     parent = doc.getCurrentController().getFrame().getContainerWindow()
@@ -316,11 +316,21 @@ def show_range_dialog(context, doc, selection):
         mode = ("new_sheet", "right", "replace")[positions[2]]
     finally:
         dialog.dispose()
+    indicator = doc.getCurrentController().getFrame().createStatusIndicator()
+    def progress(done, total):
+        if done == 0:
+            indicator.start(tr("Translate selection"), total)
+        indicator.setValue(done)
+        return True
     try:
-        count = translate_selection(doc, selection, cfg, source, target, mode)
+        count = translate_selection(doc, selection, cfg, source, target, mode, progress=progress)
+    except TranslationCancelled:
+        return
     except Exception as exc:
         message(str(exc))
         return
+    finally:
+        indicator.end()
     try:
         save_preferences(source, target, mode)
     except Exception as exc:
