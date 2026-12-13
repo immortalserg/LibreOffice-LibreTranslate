@@ -316,21 +316,56 @@ def show_range_dialog(context, doc, selection):
         mode = ("new_sheet", "right", "replace")[positions[2]]
     finally:
         dialog.dispose()
-    indicator = doc.getCurrentController().getFrame().createStatusIndicator()
+    progress_model = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", context)
+    progress_model.Width, progress_model.Height = 220, 65
+    progress_model.Title = tr("Translate selection")
+    progress_model.Closeable = False
+    def progress_control(name, kind, x, y, w, h, **props):
+        item = progress_model.createInstance("com.sun.star.awt.UnoControl" + kind + "Model")
+        item.Name = name
+        item.PositionX, item.PositionY, item.Width, item.Height = x, y, w, h
+        for key, value in props.items():
+            setattr(item, key, value)
+        progress_model.insertByName(name, item)
+    progress_control("status", "FixedText", 8, 8, 204, 12, Label="0 / 0")
+    progress_control("bar", "ProgressBar", 8, 24, 204, 12, ProgressValueMin=0, ProgressValueMax=100)
+    progress_control("cancel", "Button", 154, 43, 58, 14, Label=tr("Cancel"))
+    progress_dialog = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", context)
+    progress_dialog.setModel(progress_model)
+    progress_dialog.createPeer(toolkit, parent)
+    class CancelListener(unohelper.Base, XActionListener):
+        cancelled = False
+        def actionPerformed(self, event):
+            self.cancelled = True
+        def disposing(self, event):
+            pass
+    listener = CancelListener()
+    progress_dialog.getControl("cancel").addActionListener(listener)
+    failure = None
+    cancelled = False
     def progress(done, total):
-        if done == 0:
-            indicator.start(tr("Translate selection"), total)
-        indicator.setValue(done)
-        return True
+        progress_dialog.getControl("status").getModel().Label = str(done) + " / " + str(total)
+        progress_dialog.getControl("bar").setValue(int(100 * done / max(total, 1)))
+        toolkit.processEventsToIdle()
+        return not listener.cancelled
     try:
+        progress_dialog.setVisible(True)
+        parent.setEnable(False)
         count = translate_selection(doc, selection, cfg, source, target, mode, progress=progress)
     except TranslationCancelled:
-        return
+        cancelled = True
     except Exception as exc:
-        message(str(exc))
-        return
+        failure = str(exc)
     finally:
-        indicator.end()
+        try:
+            progress_dialog.dispose()
+        finally:
+            parent.setEnable(True)
+    if cancelled:
+        return
+    if failure is not None:
+        message(failure)
+        return
     try:
         save_preferences(source, target, mode)
     except Exception as exc:
