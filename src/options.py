@@ -15,7 +15,7 @@ from com.sun.star.task import XJobExecutor
 from com.sun.star.awt import XActionListener
 from com.sun.star.ucb import XCommandEnvironment, XProgressHandler
 from com.sun.star.task import XInteractionHandler, XInteractionApprove, XInteractionAbort
-from settings import load_settings, save_settings
+from settings import load_settings, save_settings, save_preferences
 
 class Listener(unohelper.Base, XActionListener):
     def __init__(self, dialog):
@@ -154,9 +154,9 @@ def show_range_dialog(context, doc, selection):
     dialog.setModel(model)
     dialog.createPeer(toolkit, parent)
     try:
-        dialog.getControl("source").selectItemPos(0, True)
-        dialog.getControl("target").selectItemPos(codes.index("en") if "en" in codes else 0, True)
-        dialog.getControl("mode").selectItemPos(0, True)
+        dialog.getControl("source").selectItemPos((["auto"] + codes).index(cfg["source"]) if cfg["source"] in ["auto"] + codes else 0, True)
+        dialog.getControl("target").selectItemPos(codes.index(cfg["target"]) if cfg["target"] in codes else (codes.index("en") if "en" in codes else 0), True)
+        dialog.getControl("mode").selectItemPos(1 if cfg["mode"] == "right" else 0, True)
         if dialog.execute() != 1:
             return
         source = (["auto"] + codes)[dialog.getControl("source").getSelectedItemPos()]
@@ -166,6 +166,7 @@ def show_range_dialog(context, doc, selection):
         dialog.dispose()
     try:
         count = translate_selection(doc, selection, cfg, source, target, mode)
+        save_preferences(source, target, mode)
         message("Translated cells: " + str(count), "infobox")
     except Exception as exc:
         message(str(exc))
