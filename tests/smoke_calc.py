@@ -103,6 +103,11 @@ with tempfile.TemporaryDirectory() as root:
                 assert sheet.getCellRangeByName("E3").Value == 42
                 assert sheet.getCellRangeByName("F3").Formula == "=E3+1"
                 assert sheet.getCellRangeByName("A3").String == "hello"
+                undo = doc.getUndoManager()
+                assert undo.getCurrentUndoActionTitle().startswith("LibreTranslate ")
+                undo.undo()
+                assert all(sheet.getCellRangeByName(c).getType().value == "EMPTY" for c in ("D3", "E3", "F3"))
+                doc.getCurrentController().select(selection)
                 options.trigger("range-test:new_sheet")
                 translated = doc.Sheets.getByName("Translation")
                 assert translated.getCellRangeByName("A3").String == "bonjour"
@@ -110,13 +115,21 @@ with tempfile.TemporaryDirectory() as root:
                 assert translated.getCellRangeByName("C3").getType().value == "FORMULA"
                 assert translated.getCellRangeByName("A3").CellBackColor == 0xABCDEF
                 assert sheet.getCellRangeByName("A3").String == "hello"
+                assert undo.getCurrentUndoActionTitle().startswith("LibreTranslate ")
+                undo.undo()
+                assert not doc.Sheets.hasByName("Translation")
                 doc.getCurrentController().setActiveSheet(sheet)
                 doc.getCurrentController().select(selection)
                 options.trigger("range-test:replace")
                 assert sheet.getCellRangeByName("A3").String == "bonjour"
                 assert sheet.getCellRangeByName("B3").Value == 42
                 assert sheet.getCellRangeByName("C3").Formula == "=B3+1"
-                print("All range translation modes OK")
+                assert undo.getCurrentUndoActionTitle().startswith("LibreTranslate ")
+                undo.undo()
+                assert sheet.getCellRangeByName("A3").String == "hello"
+                assert sheet.getCellRangeByName("B3").Value == 42
+                assert sheet.getCellRangeByName("C3").Formula == "=B3+1"
+                print("All range translation and undo modes OK")
             if action:
                 manager = ctx.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
                 def installed():
