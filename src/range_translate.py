@@ -61,9 +61,6 @@ def translate_selection(document, selection, settings, source, target, mode, tra
     sheets = document.getSheets()
     sheet = sheets.getByIndex(address.Sheet)
     changes = plan_range(selection, settings, source, target, translator, progress)
-    if mode == "replace":
-        return apply_in_place(selection, changes)
-    created = None
     if mode == "right":
         col, row = address.EndColumn + 1, address.StartRow
         if col + width > sheet.getColumns().getCount():
@@ -73,30 +70,34 @@ def translate_selection(document, selection, settings, source, target, mode, tra
             for x in range(width):
                 if destination.getCellByPosition(x, y).getType().value != "EMPTY":
                     raise ValueError("Destination contains data")
-    else:
+    elif mode == "new_sheet":
         col, row = address.StartColumn, address.StartRow
         name = "Translation"
         index = 2
         while sheets.hasByName(name):
             name = "Translation " + str(index)
             index += 1
-        sheets.insertNewByName(name, sheets.getCount())
-        created = name
-        sheet = sheets.getByName(name)
-        destination = sheet.getCellRangeByPosition(col, row, col + width - 1, row + height - 1)
     undo = document.getUndoManager()
-    undo.enterUndoContext("LibreTranslate")
-    copied = False
+    # Unique context title prevents undoing an unrelated previous action on failure.
+    import uuid
+    title = "LibreTranslate " + uuid.uuid4().hex[:8]
+    undo.enterUndoContext(title)
     try:
-        sheet.copyRange(sheet.getCellByPosition(col, row).getCellAddress(), address)
-        copied = True
-        count = apply_in_place(destination, changes)
+        if mode == "replace":
+            count = apply_in_place(selection, changes)
+        else:
+            if mode == "new_sheet":
+                sheets.insertNewByName(name, sheets.getCount())
+                sheet = sheets.getByName(name)
+                destination = sheet.getCellRangeByPosition(col, row, col + width - 1, row + height - 1)
+            sheet.copyRange(sheet.getCellByPosition(col, row).getCellAddress(), address)
+            count = apply_in_place(destination, changes)
     except Exception:
         undo.leaveUndoContext()
-        if copied and undo.isUndoPossible():
+        if undo.isUndoPossible() and undo.getCurrentUndoActionTitle() == title:
             undo.undo()
-        if created and sheets.hasByName(created):
-            sheets.removeByName(created)
+        if mode == "new_sheet" and sheets.hasByName(name):
+            sheets.removeByName(name)
         raise
     else:
         undo.leaveUndoContext()
