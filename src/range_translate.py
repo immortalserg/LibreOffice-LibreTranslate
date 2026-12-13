@@ -1,7 +1,11 @@
 """Plan translations before modifying any Calc cells."""
 from translate_client import translate
 
-def plan_range(selection, settings, source, target, translator=translate):
+class TranslationCancelled(Exception):
+    pass
+
+
+def plan_range(selection, settings, source, target, translator=translate, progress=None):
     if not source or not target or target == "auto":
         raise ValueError("Select source and target languages")
     address = selection.getRangeAddress()
@@ -12,6 +16,8 @@ def plan_range(selection, settings, source, target, translator=translate):
     changes = []
     for row in range(height):
         for col in range(width):
+            if progress is not None and progress(row * width + col, width * height) is False:
+                raise TranslationCancelled("Translation cancelled")
             cell = selection.getCellByPosition(col, row)
             if cell.getType().value != "TEXT":
                 continue
@@ -23,6 +29,8 @@ def plan_range(selection, settings, source, target, translator=translate):
                 raise ValueError("Invalid translation response")
             if result != original:
                 changes.append((col, row, original, result))
+    if progress is not None and progress(width * height, width * height) is False:
+        raise TranslationCancelled("Translation cancelled")
     return changes
 
 def apply_in_place(selection, changes):
@@ -43,7 +51,7 @@ def apply_in_place(selection, changes):
         raise
     return len(applied)
 
-def translate_selection(document, selection, settings, source, target, mode, translator=translate):
+def translate_selection(document, selection, settings, source, target, mode, translator=translate, progress=None):
     """Translate a contiguous range, optionally copying it first."""
     if mode not in ("replace", "right", "new_sheet"):
         raise ValueError("Unknown destination mode")
@@ -52,7 +60,7 @@ def translate_selection(document, selection, settings, source, target, mode, tra
     height = address.EndRow - address.StartRow + 1
     sheets = document.getSheets()
     sheet = sheets.getByIndex(address.Sheet)
-    changes = plan_range(selection, settings, source, target, translator)
+    changes = plan_range(selection, settings, source, target, translator, progress)
     if mode == "replace":
         return apply_in_place(selection, changes)
     created = None
