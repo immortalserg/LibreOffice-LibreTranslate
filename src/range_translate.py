@@ -60,12 +60,22 @@ def translate_selection(document, selection, settings, source, target, mode, tra
     height = address.EndRow - address.StartRow + 1
     sheets = document.getSheets()
     sheet = sheets.getByIndex(address.Sheet)
+    def check_merged_bounds(cell_range):
+        bounds = cell_range.getRangeAddress()
+        cursor = sheet.createCursorByRange(cell_range)
+        cursor.collapseToMergedArea()
+        expanded = cursor.getRangeAddress()
+        if (expanded.StartColumn != bounds.StartColumn or expanded.EndColumn != bounds.EndColumn
+                or expanded.StartRow != bounds.StartRow or expanded.EndRow != bounds.EndRow):
+            raise ValueError("Selection intersects a merged cell; select the entire merged area")
+    check_merged_bounds(selection)
     changes = plan_range(selection, settings, source, target, translator, progress)
     if mode == "right":
         col, row = address.EndColumn + 1, address.StartRow
         if col + width > sheet.getColumns().getCount():
             raise ValueError("Not enough columns for translation")
         destination = sheet.getCellRangeByPosition(col, row, col + width - 1, row + height - 1)
+        check_merged_bounds(destination)
         for y in range(height):
             for x in range(width):
                 if destination.getCellByPosition(x, y).getType().value != "EMPTY":
