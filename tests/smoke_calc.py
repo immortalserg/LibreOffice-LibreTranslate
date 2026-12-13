@@ -129,7 +129,39 @@ with tempfile.TemporaryDirectory() as root:
                 assert sheet.getCellRangeByName("A3").String == "hello"
                 assert sheet.getCellRangeByName("B3").Value == 42
                 assert sheet.getCellRangeByName("C3").Formula == "=B3+1"
-                print("All range translation and undo modes OK")
+                # Exercise formatting and merged ranges independently of basic tests.
+                original = sheet.getCellRangeByName("A6:B6")
+                original.merge(True)
+                cell = sheet.getCellRangeByName("A6")
+                cell.String = "hello"
+                cell.CharWeight = 150.0
+                cell.CharHeight = 16.0
+                cell.CharColor = 0x123456
+                cell.CellBackColor = 0xFEDCBA
+                border = uno.createUnoStruct("com.sun.star.table.BorderLine2")
+                border.Color = 0x334455
+                border.LineStyle = 0
+                border.LineWidth = 35
+                cell.TopBorder2 = border
+                numeric = sheet.getCellRangeByName("C6")
+                numeric.Value = 12.5
+                numeric.NumberFormat = 2
+                doc.getCurrentController().select(sheet.getCellRangeByName("A6:C6"))
+                options.trigger("range-test:right")
+                copied = sheet.getCellRangeByName("D6")
+                assert copied.String == "bonjour"
+                assert sheet.getCellRangeByName("D6:E6").getIsMerged()
+                for prop in ("CharWeight", "CharHeight", "CharColor", "CellBackColor"):
+                    assert getattr(copied, prop) == getattr(cell, prop), prop
+                assert copied.TopBorder2.Color == cell.TopBorder2.Color
+                assert copied.TopBorder2.LineWidth == cell.TopBorder2.LineWidth
+                assert sheet.getCellRangeByName("F6").NumberFormat == numeric.NumberFormat
+                assert sheet.getCellRangeByName("F6").Value == 12.5
+                undo.undo()
+                assert not sheet.getCellRangeByName("D6:E6").getIsMerged()
+                assert original.getIsMerged()
+                assert cell.String == "hello"
+                print("All range translation, formatting and undo modes OK")
             if action:
                 manager = ctx.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
                 def installed():
