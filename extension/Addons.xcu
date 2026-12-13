@@ -6,6 +6,12 @@
     <prop oor:name="Title"><value>LibreTranslate</value></prop>
     <prop oor:name="Context"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
     <node oor:name="Submenu">
+     <node oor:name="translate-selection" oor:op="replace">
+      <prop oor:name="URL"><value>service:org.libretranslate.Options?translate-selection</value></prop>
+      <prop oor:name="Title"><value xml:lang="en">Translate selection</value><value xml:lang="ru">Перевести выделенное</value><value xml:lang="fr">Traduire la sélection</value><value xml:lang="de">Auswahl übersetzen</value><value xml:lang="it">Traduci selezione</value><value xml:lang="es">Traducir selección</value><value xml:lang="lb">Auswiel iwwersetzen</value></prop>
+      <prop oor:name="Target"><value>_self</value></prop>
+      <prop oor:name="Context"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
+     </node>
      <node oor:name="settings" oor:op="replace">
       <prop oor:name="URL"><value>service:org.libretranslate.Options?settings</value></prop>
       <prop oor:name="Title"><value xml:lang="en">Settings</value><value xml:lang="ru">Настройки</value><value xml:lang="fr">Paramètres</value><value xml:lang="de">Einstellungen</value></prop>
