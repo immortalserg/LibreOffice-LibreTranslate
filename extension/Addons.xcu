@@ -14,7 +14,7 @@
      </node>
      <node oor:name="settings" oor:op="replace">
       <prop oor:name="URL"><value>service:org.libretranslate.Options?settings</value></prop>
-      <prop oor:name="Title"><value xml:lang="en">Settings</value><value xml:lang="ru">Настройки</value><value xml:lang="fr">Paramètres</value><value xml:lang="de">Einstellungen</value></prop>
+      <prop oor:name="Title"><value xml:lang="en">Settings</value><value xml:lang="ru">Настройки</value><value xml:lang="fr">Paramètres</value><value xml:lang="de">Einstellungen</value><value xml:lang="it">Impostazioni</value><value xml:lang="es">Configuración</value><value xml:lang="lb">Astellungen</value></prop>
       <prop oor:name="Target"><value>_self</value></prop>
       <prop oor:name="Context"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
      </node>
