@@ -306,17 +306,26 @@ def show_range_dialog(context, doc, selection):
         dialog.getControl("mode").selectItemPos(1 if cfg["mode"] == "right" else 0, True)
         if dialog.execute() != 1:
             return
-        source = (["auto"] + codes)[dialog.getControl("source").getSelectedItemPos()]
-        target = codes[dialog.getControl("target").getSelectedItemPos()]
-        mode = ("new_sheet", "right", "replace")[dialog.getControl("mode").getSelectedItemPos()]
+        positions = [dialog.getControl(name).getSelectedItemPos() for name in ("source", "target", "mode")]
+        if not (0 <= positions[0] <= len(codes) and 0 <= positions[1] < len(codes) and 0 <= positions[2] < 3):
+            message(tr("Select source and target languages"))
+            return
+        source = (["auto"] + codes)[positions[0]]
+        target = codes[positions[1]]
+        mode = ("new_sheet", "right", "replace")[positions[2]]
     finally:
         dialog.dispose()
     try:
         count = translate_selection(doc, selection, cfg, source, target, mode)
-        save_preferences(source, target, mode)
-        message(tr("Translated cells: ") + str(count), "infobox")
     except Exception as exc:
         message(str(exc))
+        return
+    try:
+        save_preferences(source, target, mode)
+    except Exception as exc:
+        message(tr("Translated cells: ") + str(count) + "\n" + str(exc))
+        return
+    message(tr("Translated cells: ") + str(count), "infobox")
 
 class Options(unohelper.Base, XJobExecutor):
     def __init__(self, context):
