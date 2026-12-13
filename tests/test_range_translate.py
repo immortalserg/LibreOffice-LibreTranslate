@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from range_translate import plan_range, apply_in_place
+from range_translate import plan_range, apply_in_place, TranslationCancelled
 
 class Cell:
     def __init__(self, kind, value):
@@ -46,3 +46,17 @@ class RangeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_in_place(selection, changes)
         self.assertEqual(selection.cells[0].value, "edited")
+
+    def test_cancel_before_write(self):
+        for stop in (0, 1, 4):
+            selection = Range()
+            with self.assertRaises(TranslationCancelled):
+                plan_range(selection, {"url":"http://localhost"}, "en", "fr",
+                           lambda *args: "bonjour", lambda done, total: done < stop)
+            self.assertEqual(selection.cells[0].value, "hello")
+
+    def test_progress_reports_all_cells(self):
+        events = []
+        plan_range(Range(), {"url":"http://localhost"}, "en", "fr",
+                   lambda *args: "bonjour", lambda done, total: events.append((done, total)))
+        self.assertEqual(events, [(i, 4) for i in range(5)])
