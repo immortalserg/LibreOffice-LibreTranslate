@@ -109,11 +109,72 @@ def set_alias(context, wanted):
     print("LibreTranslate deployment log: " + str(log), file=sys.stderr, flush=True)
     return str(log)
 
+
+def show_range_dialog(context, doc, selection):
+    from range_translate import translate_selection
+    sm = context.ServiceManager
+    toolkit = sm.createInstanceWithContext("com.sun.star.awt.Toolkit", context)
+    parent = doc.getCurrentController().getFrame().getContainerWindow()
+    def message(text, kind="errorbox"):
+        box = toolkit.createMessageBox(parent, uno.Enum("com.sun.star.awt.MessageBoxType", kind.upper()), 1, "LibreTranslate", text)
+        try:
+            box.execute()
+        finally:
+            box.dispose()
+    try:
+        selection.getRangeAddress()
+        cfg = load_settings()
+        with urlopen(cfg["url"].rstrip("/") + "/languages", timeout=10) as response:
+            languages = json.load(response)
+        codes = [x["code"] for x in languages if x["code"] != "auto"]
+        labels = tuple(x["name"] + " (" + x["code"] + ")" for x in languages if x["code"] != "auto")
+        if not codes:
+            raise ValueError("No languages available")
+    except Exception as exc:
+        message(str(exc))
+        return
+    model = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialogModel", context)
+    model.Width, model.Height, model.Title = 260, 145, "Translate selection"
+    def add(name, kind, x, y, w, h, **props):
+        item = model.createInstance("com.sun.star.awt.UnoControl" + kind + "Model")
+        item.Name = name
+        item.PositionX, item.PositionY, item.Width, item.Height = x, y, w, h
+        for key, value in props.items():
+            setattr(item, key, value)
+        model.insertByName(name, item)
+    add("sourceLabel", "FixedText", 8, 8, 244, 10, Label="Source language")
+    add("source", "ListBox", 8, 20, 244, 14, Dropdown=True, StringItemList=("Auto detect",) + labels)
+    add("targetLabel", "FixedText", 8, 39, 244, 10, Label="Target language")
+    add("target", "ListBox", 8, 51, 244, 14, Dropdown=True, StringItemList=labels)
+    add("modeLabel", "FixedText", 8, 70, 244, 10, Label="Destination")
+    add("mode", "ListBox", 8, 82, 244, 14, Dropdown=True, StringItemList=("New sheet", "To the right", "Replace original"))
+    add("ok", "Button", 144, 120, 50, 14, Label="Translate", PushButtonType=1)
+    add("cancel", "Button", 202, 120, 50, 14, Label="Cancel", PushButtonType=2)
+    dialog = sm.createInstanceWithContext("com.sun.star.awt.UnoControlDialog", context)
+    dialog.setModel(model)
+    dialog.createPeer(toolkit, parent)
+    try:
+        dialog.getControl("source").selectItemPos(0, True)
+        dialog.getControl("target").selectItemPos(codes.index("en") if "en" in codes else 0, True)
+        dialog.getControl("mode").selectItemPos(0, True)
+        if dialog.execute() != 1:
+            return
+        source = (["auto"] + codes)[dialog.getControl("source").getSelectedItemPos()]
+        target = codes[dialog.getControl("target").getSelectedItemPos()]
+        mode = ("new_sheet", "right", "replace")[dialog.getControl("mode").getSelectedItemPos()]
+    finally:
+        dialog.dispose()
+    try:
+        count = translate_selection(doc, selection, cfg, source, target, mode)
+        message("Translated cells: " + str(count), "infobox")
+    except Exception as exc:
+        message(str(exc))
+
 class Options(unohelper.Base, XJobExecutor):
     def __init__(self, context):
         self.context = context
     def trigger(self, args):
-        if args.startswith("range-test:"):
+        if args == "translate-selection" or args.startswith("range-test:"):
             from range_translate import translate_selection
             desktop = self.context.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", self.context)
             doc = desktop.getCurrentComponent()
@@ -129,7 +190,10 @@ class Options(unohelper.Base, XJobExecutor):
             if doc is None or not doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
                 raise ValueError("No unambiguous Calc document available")
             selection = doc.getCurrentController().getSelection()
-            translate_selection(doc, selection, load_settings(), "en", "fr", args.split(":", 1)[1])
+            if args == "translate-selection":
+                show_range_dialog(self.context, doc, selection)
+            else:
+                translate_selection(doc, selection, load_settings(), "en", "fr", args.split(":", 1)[1])
             return
         if args == "alias-enable":
             set_alias(self.context, True)
