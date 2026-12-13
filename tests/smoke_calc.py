@@ -161,6 +161,15 @@ with tempfile.TemporaryDirectory() as root:
                 assert not sheet.getCellRangeByName("D6:E6").getIsMerged()
                 assert original.getIsMerged()
                 assert cell.String == "hello"
+                doc.getCurrentController().select(sheet.getCellRangeByName("B6:C6"))
+                try:
+                    options.trigger("range-test:right")
+                except Exception as exc:
+                    assert "merged cell" in str(exc), str(exc)
+                else:
+                    raise AssertionError("Partial merged selection accepted")
+                assert original.getIsMerged()
+                assert cell.String == "hello"
                 print("All range translation, formatting and undo modes OK")
             if action:
                 manager = ctx.getValueByName("/singletons/com.sun.star.deployment.ExtensionManager")
