@@ -11,7 +11,8 @@ import uno
 from pathlib import Path
 from urllib.request import urlopen
 import unohelper
-from com.sun.star.task import XJobExecutor
+from com.sun.star.task import XJobExecutor, XJob
+from com.sun.star.ui import XContextMenuInterceptor
 from com.sun.star.awt import XActionListener
 from com.sun.star.ucb import XCommandEnvironment, XProgressHandler
 from com.sun.star.task import XInteractionHandler, XInteractionApprove, XInteractionAbort
@@ -404,5 +405,45 @@ class Options(unohelper.Base, XJobExecutor):
         finally:
             dialog.dispose()
 
+class ContextMenu(unohelper.Base, XContextMenuInterceptor):
+    def __init__(self, context):
+        self.context = context
+
+    def notifyContextMenuExecute(self, event):
+        ignored = uno.Enum("com.sun.star.ui.ContextMenuInterceptorAction", "IGNORED")
+        try:
+            controller = event.Selection
+            selection = controller.getSelection()
+            selection.getRangeAddress()
+            menu = event.ActionTriggerContainer
+            item = menu.createInstance("com.sun.star.ui.ActionTrigger")
+            item.Text = "LibreTranslate: " + ui_translator(self.context)("Translate selection")
+            item.CommandURL = "service:org.libretranslate.Options?translate-selection"
+            menu.insertByIndex(menu.getCount(), item)
+            return uno.Enum("com.sun.star.ui.ContextMenuInterceptorAction", "CONTINUE_MODIFIED")
+        except Exception:
+            return ignored
+
+
+class ViewJob(unohelper.Base, XJob):
+    def __init__(self, context):
+        self.context = context
+
+    def execute(self, args):
+        try:
+            environment = next(a.Value for a in args if a.Name == "Environment")
+            values = {a.Name: a.Value for a in environment}
+            doc = values.get("Model")
+            if doc is not None and doc.supportsService("com.sun.star.sheet.SpreadsheetDocument"):
+                controller = doc.getCurrentController()
+                if controller is not None:
+                    controller.registerContextMenuInterceptor(ContextMenu(self.context))
+        except Exception as exc:
+            trace("Context menu registration: " + str(exc))
+        return ()
+
+
 g_ImplementationHelper = unohelper.ImplementationHelper()
 g_ImplementationHelper.addImplementation(Options, "org.libretranslate.Options", ("org.libretranslate.Options",))
+
+g_ImplementationHelper.addImplementation(ViewJob, "org.libretranslate.ViewJob", ("org.libretranslate.ViewJob",))
